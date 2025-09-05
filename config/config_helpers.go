@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"go.mozilla.org/sops/v3/cmd/sops/formats"
@@ -231,14 +232,22 @@ func getPlatform(trackInclude *TrackInclude, terragruntOptions *options.Terragru
 	return runtime.GOOS, nil
 }
 
+var gitReRootOnce sync.Once
+var gitReRootResString string
+var gitReRootResErr error
+
 // Return the repository root as an absolute path
 func getRepoRoot(trackInclude *TrackInclude, terragruntOptions *options.TerragruntOptions) (string, error) {
-	return shell.GitTopLevelDir(terragruntOptions, terragruntOptions.WorkingDir)
+	gitReRootOnce.Do(func() {
+		gitReRootResString, gitReRootResErr = shell.GitTopLevelDir(terragruntOptions, terragruntOptions.WorkingDir)
+	})
+
+	return gitReRootResString, gitReRootResErr
 }
 
 // Return the path from the repository root
 func getPathFromRepoRoot(trackInclude *TrackInclude, terragruntOptions *options.TerragruntOptions) (string, error) {
-	repoAbsPath, err := shell.GitTopLevelDir(terragruntOptions, terragruntOptions.WorkingDir)
+	repoAbsPath, err := getRepoRoot(trackInclude, terragruntOptions)
 	if err != nil {
 		return "", errors.WithStackTrace(err)
 	}
@@ -253,7 +262,7 @@ func getPathFromRepoRoot(trackInclude *TrackInclude, terragruntOptions *options.
 
 // Return the path to the repository root
 func getPathToRepoRoot(trackInclude *TrackInclude, terragruntOptions *options.TerragruntOptions) (string, error) {
-	repoAbsPath, err := shell.GitTopLevelDir(terragruntOptions, terragruntOptions.WorkingDir)
+	repoAbsPath, err := getRepoRoot(trackInclude, terragruntOptions)
 	if err != nil {
 		return "", errors.WithStackTrace(err)
 	}
