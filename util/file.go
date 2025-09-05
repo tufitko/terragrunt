@@ -215,13 +215,26 @@ func GetPathRelativeTo(path string, basePath string) (string, error) {
 	return filepath.ToSlash(relPath), nil
 }
 
+var readFileAsStringCache = sync.Map{}
+
 // Return the contents of the file at the given path as a string
 func ReadFileAsString(path string) (string, error) {
+	if res, ok := readFileAsStringCache.Load(path); ok {
+		switch v := res.(type) {
+		case string:
+			return v, nil
+		case error:
+			return "", errors.WithStackTrace(v)
+		}
+	}
+
 	bytes, err := os.ReadFile(path)
 	if err != nil {
+		readFileAsStringCache.Store(path, err)
 		return "", errors.WithStackTraceAndPrefix(err, "Error reading file at path %s", path)
 	}
 
+	readFileAsStringCache.Store(path, string(bytes))
 	return string(bytes), nil
 }
 
