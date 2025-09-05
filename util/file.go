@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 
 	urlhelper "github.com/hashicorp/go-getter/helper/url"
 
@@ -47,9 +48,17 @@ func FileOrData(maybePath string) (string, error) {
 	return expandedMaybePath, nil
 }
 
+var fileExistsCache sync.Map
+
 // Return true if the given file exists
 func FileExists(path string) bool {
+	res, ok := fileExistsCache.Load(path)
+	if ok {
+		return res.(bool)
+	}
+
 	_, err := os.Stat(path)
+	fileExistsCache.Store(path, err == nil)
 	return err == nil
 }
 

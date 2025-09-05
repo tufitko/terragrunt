@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sync"
 
 	"golang.org/x/term"
 
@@ -78,13 +79,21 @@ func CreateLogEntryWithWriter(writer io.Writer, prefix string, level logrus.Leve
 	return logger
 }
 
+var termColorOnce sync.Once
+var termColor bool
+var termWidth int
+
 // GetDiagnosticsWriter returns a hcl2 parsing diagnostics emitter for the current terminal.
 func GetDiagnosticsWriter(logger *logrus.Entry, parser *hclparse.Parser) hcl.DiagnosticWriter {
-	termColor := term.IsTerminal(int(os.Stderr.Fd()))
-	termWidth, _, err := term.GetSize(int(os.Stdout.Fd()))
-	if err != nil {
-		termWidth = 80
-	}
+	termColorOnce.Do(func() {
+		var err error
+		termColor = term.IsTerminal(int(os.Stderr.Fd()))
+		termWidth, _, err = term.GetSize(int(os.Stdout.Fd()))
+		if err != nil {
+			termWidth = 80
+		}
+	})
+
 	var writer = LogWriter{Logger: logger, Level: logrus.ErrorLevel}
 	return hcl.NewDiagnosticTextWriter(&writer, parser.Files(), uint(termWidth), termColor)
 }

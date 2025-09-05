@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 
 	"github.com/zclconf/go-cty/cty/gocty"
 
@@ -548,10 +549,17 @@ func adjustSourceWithMap(sourceMap map[string]string, source string, modulePath 
 
 }
 
+var getDefaultConfigPathCache = sync.Map{}
+
 // Return the default path to use for the Terragrunt configuration that exists within the path giving preference to `terragrunt.hcl`
 func GetDefaultConfigPath(workingDir string) string {
+	if res, ok := getDefaultConfigPathCache.Load(workingDir); ok {
+		return res.(string)
+	}
+
 	// check if a configuration file was passed as `workingDir`.
 	if !files.IsDir(workingDir) && files.FileExists(workingDir) {
+		getDefaultConfigPathCache.Load(workingDir)
 		return workingDir
 	}
 
@@ -566,6 +574,7 @@ func GetDefaultConfigPath(workingDir string) string {
 		}
 	}
 
+	getDefaultConfigPathCache.Load(configPath)
 	return configPath
 }
 
